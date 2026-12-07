@@ -1,6 +1,8 @@
 import type { Session } from '@comodities/database';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 import { getBusinessesForProfile, registerDevice } from '@comodities/database';
+import { getDeviceId } from './device';
 import { supabase } from './supabase';
 import type { Business, BusinessMemberRole } from '@comodities/database';
 
@@ -20,21 +22,17 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function createDeviceId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-  });
+function devicePlatform(): 'android' | 'ios' | 'web' {
+  if (Platform.OS === 'ios') return 'ios';
+  if (Platform.OS === 'web') return 'web';
+  return 'android';
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [businesses, setBusinesses] = useState<BusinessMembership[]>([]);
   const [loading, setLoading] = useState(true);
-  const deviceId = useMemo(() => createDeviceId(), []);
+  const deviceId = useMemo(() => getDeviceId(), []);
 
   async function refreshBusinesses() {
     if (!session?.user?.id) {
@@ -60,13 +58,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
+  const activeBusinessId = businesses[0]?.business.id ?? null;
+
   useEffect(() => {
     refreshBusinesses();
-    if (session?.user?.id) {
-      registerDevice(supabase, deviceId, null, 'android', '0.1.0');
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.id]);
+
+  useEffect(() => {
+    if (session?.user?.id) {
+      registerDevice(supabase, deviceId, activeBusinessId, devicePlatform(), '0.1.0');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.user?.id, activeBusinessId]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

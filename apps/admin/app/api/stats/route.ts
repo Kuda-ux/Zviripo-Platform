@@ -1,11 +1,19 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from '../../../lib/admin';
 import { adminSupabase, isServiceConfigured } from '../../../lib/server';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   if (!isServiceConfigured) {
     return NextResponse.json({ configured: false });
+  }
+  const admin = await requireAdmin(request);
+  if (!admin) {
+    return NextResponse.json(
+      { configured: true, error: 'Admin authentication required.' },
+      { status: 401 },
+    );
   }
 
   const today = new Date();

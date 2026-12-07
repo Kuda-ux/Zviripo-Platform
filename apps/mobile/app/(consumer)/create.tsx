@@ -25,8 +25,15 @@ const choices: Array<{
     title: 'Request something',
     detail: 'Tell nearby shops and providers what you need.',
     icon: 'request',
-    href: '/action/request',
-    status: 'soon',
+    href: '/(consumer)/requests',
+    status: 'live',
+  },
+  {
+    title: 'Ask a seller',
+    detail: 'Send questions about a listing and track the replies.',
+    icon: 'request',
+    href: '/(consumer)/enquiries',
+    status: 'live',
   },
   {
     title: 'Offer a service',

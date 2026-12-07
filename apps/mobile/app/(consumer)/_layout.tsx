@@ -23,6 +23,8 @@ export default function ConsumerLayout() {
       <Tabs.Screen name="create" options={{ title: 'Sell' }} />
       <Tabs.Screen name="activity" options={{ title: 'Activity' }} />
       <Tabs.Screen name="profile" options={{ title: 'You' }} />
+      <Tabs.Screen name="requests" options={{ href: null }} />
+      <Tabs.Screen name="enquiries" options={{ href: null }} />
     </Tabs>
   );
 }

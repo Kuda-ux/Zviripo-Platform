@@ -2,7 +2,8 @@ import type { MarketplaceListing } from '@comodities/database';
 import { colors, radii, spacing } from '@comodities/ui';
 import { formatMinor } from '@comodities/utils';
 import { router } from 'expo-router';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { mediaUrl } from '../lib/media';
 import { Icon } from '../ui/icon';
 import { Press } from '../ui/pressable';
 import { Text } from '../ui/text';
@@ -77,9 +78,18 @@ export function ProductCard({
       style={[styles.card, fluid ? styles.fluid : { width }, style]}
     >
       <View style={[styles.media, { backgroundColor: productTone(listing.product_id) }]}>
-        <Text role="display" style={styles.mediaInitial}>
-          {listing.product_name.slice(0, 1)}
-        </Text>
+        {mediaUrl(listing.image_path) ? (
+          <Image
+            accessibilityIgnoresInvertColors
+            resizeMode="cover"
+            source={{ uri: mediaUrl(listing.image_path)! }}
+            style={styles.mediaImage}
+          />
+        ) : (
+          <Text role="display" style={styles.mediaInitial}>
+            {listing.product_name.slice(0, 1)}
+          </Text>
+        )}
       </View>
       <View style={styles.body}>
         <Price currency={listing.currency_code as Currency} minor={listing.price_minor} size="sm" />
@@ -109,9 +119,18 @@ export function ListingRow({ listing }: { listing: MarketplaceListing }) {
       style={styles.row}
     >
       <View style={[styles.rowMedia, { backgroundColor: productTone(listing.product_id) }]}>
-        <Text role="headingMd" style={styles.mediaInitial}>
-          {listing.product_name.slice(0, 1)}
-        </Text>
+        {mediaUrl(listing.image_path) ? (
+          <Image
+            accessibilityIgnoresInvertColors
+            resizeMode="cover"
+            source={{ uri: mediaUrl(listing.image_path)! }}
+            style={styles.rowMediaImage}
+          />
+        ) : (
+          <Text role="headingMd" style={styles.mediaInitial}>
+            {listing.product_name.slice(0, 1)}
+          </Text>
+        )}
       </View>
       <View style={styles.rowBody}>
         <Text numberOfLines={1} role="headingSm">
@@ -178,6 +197,8 @@ const styles = StyleSheet.create({
   },
   fluid: { flex: 1 },
   media: { height: 112, alignItems: 'center', justifyContent: 'center' },
+  mediaImage: { width: '100%', height: '100%' },
+  rowMediaImage: { width: '100%', height: '100%', borderRadius: radii.sm },
   mediaInitial: { color: colors.ink, opacity: 0.16 },
   body: { padding: spacing[3], gap: spacing[1] },
   name: { marginTop: 2 },

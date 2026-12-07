@@ -1,7 +1,9 @@
 import { colors, copy, radii, spacing, type IconName } from '@comodities/ui';
 import {
   listBusinessProducts,
+  listCustomers,
   type BusinessProduct,
+  type CustomerWithBalance,
   type Inventory,
   type Payment,
   type Product,
@@ -10,11 +12,12 @@ import {
 import { formatMinor, newOperationId, receiptNumber } from '@comodities/utils';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Screen } from '../../src/components/screen';
 import { SyncStatus, type SyncPhase } from '../../src/components/sync-status';
 import { useAuth } from '../../src/lib/auth-context';
 import { useConnectivity, useOnReconnect } from '../../src/lib/connectivity';
+import { confirmAction, notify } from '../../src/lib/dialog';
 import { pendingSaleCount, queueSale, syncPendingSales } from '../../src/lib/offline-pos';
 import { supabase } from '../../src/lib/supabase';
 import { Button } from '../../src/ui/button';
@@ -32,6 +35,7 @@ const methods: Array<{ id: PaymentMethod; label: string; icon: IconName }> = [
   { id: 'mobile_money', label: 'Mobile money', icon: 'mobileMoney' },
   { id: 'card', label: 'Card', icon: 'card' },
   { id: 'bank_transfer', label: 'Bank transfer', icon: 'receipt' },
+  { id: 'credit', label: 'On book', icon: 'book' },
 ];
 
 interface SaleItem {
@@ -51,6 +55,8 @@ export default function SellScreen() {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [query, setQuery] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('cash');
+  const [customers, setCustomers] = useState<CustomerWithBalance[]>([]);
+  const [customerId, setCustomerId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState(0);
   const [phase, setPhase] = useState<SyncPhase>('idle');
@@ -74,6 +80,8 @@ export default function SellScreen() {
           inventory: row.inventory,
         })),
       );
+    const { data: customerRows } = await listCustomers(supabase, business.id);
+    setCustomers(customerRows);
     setLoading(false);
   }, [business]);
 
@@ -126,6 +134,7 @@ export default function SellScreen() {
 
   async function record() {
     if (!business || !deviceId || entryCount === 0) return;
+    if (method === 'credit' && !customerId) return;
     setBusy(true);
 
     const selected = items.filter((item) => cart[item.businessProduct.id]);
@@ -146,13 +155,14 @@ export default function SellScreen() {
         lineTotalMinor: item.businessProduct.price_minor * cart[item.businessProduct.id],
       })),
       payment: { method, amountMinor: totalMinor },
+      customerId: method === 'credit' ? (customerId ?? undefined) : undefined,
     };
 
     try {
       await queueSale(input);
       const result =
         connectivity === 'offline'
-          ? { synced: 0, failed: 1, pending: 1 }
+          ? { synced: 0, failed: 1, pending: 1, receipts: [] }
           : await syncPendingSales();
 
       setBusy(false);
@@ -161,25 +171,33 @@ export default function SellScreen() {
       await refreshPending();
 
       if (result.synced > 0 && result.failed === 0) {
-        Alert.alert(copy.sale.recordedSynced.title, copy.sale.recordedSynced.detail);
+        notify(copy.sale.recordedSynced.title, copy.sale.recordedSynced.detail);
       } else {
-        Alert.alert(copy.sale.recordedLocal.title, copy.sale.recordedLocal.detail);
+        notify(copy.sale.recordedLocal.title, copy.sale.recordedLocal.detail);
+      }
+
+      const receipt = result.receipts.find((r) => r.operationId === input.operationId);
+      if (receipt) {
+        router.push({ pathname: '/receipt/[token]', params: { token: receipt.receiptToken } });
       }
     } catch (queueError) {
       setBusy(false);
-      Alert.alert(copy.error.save.title, String(queueError));
+      notify(copy.error.save.title, String(queueError));
     }
   }
 
   const methodLabel = methods.find((m) => m.id === method)?.label ?? method;
   const reviewSale = () => {
-    Alert.alert(
+    const customerName =
+      method === 'credit' ? (customers.find((c) => c.id === customerId)?.name ?? 'customer') : null;
+    confirmAction(
       'Record this sale?',
-      `${entryCount} ${entryCount === 1 ? 'item' : 'items'} · ${formatMinor(totalMinor, currency)} · ${methodLabel}`,
-      [
-        { text: 'Keep editing', style: 'cancel' },
-        { text: 'Record sale', onPress: record },
-      ],
+      `${entryCount} ${entryCount === 1 ? 'item' : 'items'} · ${formatMinor(totalMinor, currency)} · ${method === 'credit' ? `On book — ${customerName}` : methodLabel}`,
+      {
+        confirmLabel: 'Record sale',
+        cancelLabel: 'Keep editing',
+        onConfirm: record,
+      },
     );
   };
 
@@ -213,15 +231,42 @@ export default function SellScreen() {
               ))}
             </Row>
           </ScrollView>
+          {method === 'credit' ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.methodScroll}
+            >
+              <Row gap={spacing[2]}>
+                {customers.map((c) => (
+                  <Chip
+                    active={customerId === c.id}
+                    icon="profile"
+                    key={c.id}
+                    label={c.name}
+                    onPress={() => setCustomerId(c.id)}
+                  />
+                ))}
+                {customers.length === 0 ? (
+                  <Text role="caption" tone="muted">
+                    No customers yet — add them under More → Customers & On Book.
+                  </Text>
+                ) : null}
+              </Row>
+            </ScrollView>
+          ) : null}
           <Row justify="space-between" style={styles.checkoutRow}>
             <View>
               <Text role="caption" tone="muted">
-                {entryCount} {entryCount === 1 ? 'item' : 'items'} · {methodLabel}
+                {entryCount} {entryCount === 1 ? 'item' : 'items'} ·{' '}
+                {method === 'credit'
+                  ? `On book${customerId ? ` · ${customers.find((c) => c.id === customerId)?.name ?? ''}` : ''}`
+                  : methodLabel}
               </Text>
               <Text role="headingLg">{formatMinor(totalMinor, currency)}</Text>
             </View>
             <Button
-              disabled={!entryCount}
+              disabled={!entryCount || (method === 'credit' && !customerId)}
               label="Record sale"
               loading={busy}
               onPress={reviewSale}

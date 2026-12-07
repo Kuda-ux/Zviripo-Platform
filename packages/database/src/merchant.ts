@@ -208,98 +208,50 @@ export interface SaleInput {
     amountMinor: number;
     reference?: string;
   };
+  /** Required when payment.method is 'credit' — the customer who owes the balance. */
+  customerId?: string;
 }
 
+export interface RecordSaleResult {
+  sale_id: string;
+  receipt_token: string;
+  replayed: boolean;
+}
+
+/**
+ * Records a sale atomically via the `record_sale` RPC: sale, items, payment,
+ * stock decrement, inventory movements, receipt token and the sync_operations
+ * ledger row commit in a single transaction. Idempotent on `operationId` —
+ * replaying a queued sale returns the original result.
+ */
 export async function recordSale(client: TypedSupabaseClient, input: SaleInput) {
   const { data: userData, error: userError } = await client.auth.getUser();
   if (userError || !userData.user) return { data: null, error: userError };
 
-  const profileId = userData.user.id;
-
-  const { data: existing } = await client
-    .from('sales')
-    .select('*')
-    .eq('operation_id', input.operationId)
-    .maybeSingle();
-  if (existing) return { data: existing, error: null };
-
-  const saleInsert: Inserts<'sales'> = {
-    id: newId(),
-    business_id: input.businessId,
-    device_id: input.deviceId,
-    operation_id: input.operationId,
-    receipt_number: input.receiptNumber,
-    currency_code: input.currencyCode,
-    subtotal_minor: input.subtotalMinor,
-    discount_minor: input.discountMinor ?? 0,
-    total_minor: input.totalMinor,
-    occurred_at: input.occurredAt,
-    recorded_by: profileId,
-  };
-
-  const { data: sale, error: saleError } = await client
-    .from('sales')
-    .insert(saleInsert)
-    .select()
-    .single();
-  if (saleError || !sale) return { data: null, error: saleError };
-
-  const saleItems: Inserts<'sale_items'>[] = input.items.map((item) => ({
-    sale_id: sale.id,
-    business_product_id: item.businessProductId,
-    product_name: item.productName,
-    quantity: item.quantity,
-    unit_price_minor: item.unitPriceMinor,
-    line_total_minor: item.lineTotalMinor,
-  }));
-
-  const { error: itemsError } = await client.from('sale_items').insert(saleItems);
-  if (itemsError) return { data: null, error: itemsError };
-
-  const paymentInsert: Inserts<'payments'> = {
-    sale_id: sale.id,
-    method: input.payment.method,
-    amount_minor: input.payment.amountMinor,
-    currency_code: input.currencyCode,
-    reference: input.payment.reference ?? null,
-  };
-  const { error: paymentError } = await client.from('payments').insert(paymentInsert);
-  if (paymentError) return { data: null, error: paymentError };
-
-  for (const item of input.items) {
-    const { data: inv, error: invError } = await client
-      .from('inventory')
-      .select('quantity')
-      .eq('business_product_id', item.businessProductId)
-      .single();
-    if (invError || !inv) return { data: null, error: invError };
-
-    const resulting = Number(inv.quantity) - item.quantity;
-    if (resulting < 0) {
-      return { data: null, error: new Error('Insufficient stock') };
-    }
-
-    const { error: updateError } = await client
-      .from('inventory')
-      .update({ quantity: resulting })
-      .eq('business_product_id', item.businessProductId);
-    if (updateError) return { data: null, error: updateError };
-
-    const { error: movementError } = await client.from('inventory_movements').insert({
-      business_id: input.businessId,
+  const { data, error } = await client.rpc('record_sale', {
+    p_device_id: input.deviceId,
+    p_business_id: input.businessId,
+    p_operation_id: input.operationId,
+    p_receipt_number: input.receiptNumber,
+    p_currency_code: input.currencyCode,
+    p_subtotal_minor: input.subtotalMinor,
+    p_discount_minor: input.discountMinor ?? 0,
+    p_total_minor: input.totalMinor,
+    p_occurred_at: input.occurredAt,
+    p_items: input.items.map((item) => ({
       business_product_id: item.businessProductId,
-      sale_id: sale.id,
-      operation_id: newId(),
-      movement_type: 'sale',
-      quantity_delta: -item.quantity,
-      resulting_quantity: resulting,
-      occurred_at: input.occurredAt,
-      recorded_by: profileId,
-    });
-    if (movementError) return { data: null, error: movementError };
-  }
+      product_name: item.productName,
+      quantity: item.quantity,
+      unit_price_minor: item.unitPriceMinor,
+      line_total_minor: item.lineTotalMinor,
+    })),
+    p_payment_method: input.payment.method,
+    p_payment_amount_minor: input.payment.amountMinor,
+    p_payment_reference: input.payment.reference ?? null,
+    p_customer_id: input.customerId ?? null,
+  });
 
-  return { data: sale, error: null };
+  return { data: (data as RecordSaleResult | null) ?? null, error };
 }
 
 export async function getSales(client: TypedSupabaseClient, businessId: string, limit = 50) {

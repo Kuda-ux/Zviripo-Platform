@@ -36,7 +36,12 @@ const flows: Record<string, Flow> = {
     description:
       'Tell nearby businesses and providers exactly what you need, your area and budget.',
     icon: 'request',
-    fields: ['What do you need?', 'Your area', 'Budget (optional)', 'When do you need it?'],
+    fields: [],
+    live: {
+      label: 'Open requests',
+      href: '/(consumer)/requests',
+      detail: 'Post what you need and respond to offers.',
+    },
   },
   services: {
     title: 'Find a service',
@@ -63,15 +68,25 @@ const flows: Record<string, Flow> = {
   },
   customers: {
     title: 'Customers',
-    description: 'Customer records and store credit (“On Book”) are on the roadmap.',
+    description: 'Customer records and store credit (“On Book”) for your business.',
     icon: 'profile',
-    fields: ['Customer name', 'Phone'],
+    fields: [],
+    live: {
+      label: 'Open customers',
+      href: '/(merchant)/customers',
+      detail: 'Add customers, record credit sales and repayments.',
+    },
   },
   credit: {
     title: 'Credit / On Book',
     description: 'Record credit and repayments without exposing customer information.',
     icon: 'receipt',
-    fields: ['Customer', 'Amount', 'Reason'],
+    fields: [],
+    live: {
+      label: 'Open On Book',
+      href: '/(merchant)/customers',
+      detail: 'Credit is recorded against a customer from the Sell screen.',
+    },
   },
   insights: {
     title: 'Business insights',

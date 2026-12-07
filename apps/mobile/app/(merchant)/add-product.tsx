@@ -1,11 +1,13 @@
 import { colors, radii, spacing } from '@comodities/ui';
-import { createProduct } from '@comodities/database';
+import { createProduct, uploadListingImage } from '@comodities/database';
 import { humanizeError } from '@comodities/utils';
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { Screen } from '../../src/components/screen';
 import { useAuth } from '../../src/lib/auth-context';
+import { notify } from '../../src/lib/dialog';
 import { supabase } from '../../src/lib/supabase';
 import { Button } from '../../src/ui/button';
 import { Icon } from '../../src/ui/icon';
@@ -27,6 +29,11 @@ export default function AddProductScreen() {
   const [currency, setCurrency] = useState<'USD' | 'ZWG'>('USD');
   const [stock, setStock] = useState('');
   const [listed, setListed] = useState(false);
+  const [photo, setPhoto] = useState<{
+    uri: string;
+    base64: string;
+    mimeType: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,6 +51,32 @@ export default function AddProductScreen() {
         />
       </Screen>
     );
+  }
+
+  async function pickPhoto(source: 'camera' | 'library') {
+    try {
+      const options: ImagePicker.ImagePickerOptions = {
+        mediaTypes: ['images'],
+        base64: true,
+        quality: 0.7,
+        allowsEditing: true,
+        aspect: [4, 3],
+      };
+      const result =
+        source === 'camera'
+          ? await ImagePicker.launchCameraAsync(options)
+          : await ImagePicker.launchImageLibraryAsync(options);
+      const asset = result.canceled ? null : result.assets[0];
+      if (asset?.base64) {
+        setPhoto({
+          uri: asset.uri,
+          base64: asset.base64,
+          mimeType: asset.mimeType ?? 'image/jpeg',
+        });
+      }
+    } catch {
+      notify('Camera unavailable', 'Choose a photo from your library instead.');
+    }
   }
 
   async function submit() {
@@ -93,6 +126,23 @@ export default function AddProductScreen() {
         humanizeError(createError ?? new Error('Could not create the product.'), 'save').detail,
       );
       return;
+    }
+
+    if (photo?.base64) {
+      const { error: imageError } = await uploadListingImage(supabase, {
+        businessId: business.id,
+        businessProductId: data.businessProduct.id,
+        base64: photo.base64,
+        mimeType: photo.mimeType,
+      });
+      if (imageError) {
+        notify(
+          'Product saved without a photo',
+          'The listing was created but the image could not be uploaded. You can add it later.',
+        );
+        router.back();
+        return;
+      }
     }
 
     router.back();
@@ -164,6 +214,48 @@ export default function AddProductScreen() {
             </Row>
           </Row>
         </View>
+        <View>
+          <Text role="caption" style={styles.label}>
+            Photo (optional)
+          </Text>
+          {photo ? (
+            <View style={styles.photoWrap}>
+              <Image
+                accessibilityIgnoresInvertColors
+                resizeMode="cover"
+                source={{ uri: photo.uri }}
+                style={styles.photo}
+              />
+              <Row gap={spacing[2]} style={styles.photoActions}>
+                <Button
+                  label="Retake"
+                  onPress={() => pickPhoto('camera')}
+                  size="sm"
+                  variant="secondary"
+                />
+                <Button label="Remove" onPress={() => setPhoto(null)} size="sm" variant="ghost" />
+              </Row>
+            </View>
+          ) : (
+            <Row gap={spacing[2]}>
+              <View style={{ flex: 1 }}>
+                <Button
+                  icon="camera"
+                  label="Take photo"
+                  onPress={() => pickPhoto('camera')}
+                  variant="secondary"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  label="Choose photo"
+                  onPress={() => pickPhoto('library')}
+                  variant="secondary"
+                />
+              </View>
+            </Row>
+          )}
+        </View>
         <Input
           keyboardType="number-pad"
           label="Starting stock"
@@ -232,4 +324,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   toggleActive: { backgroundColor: colors.brand.forestDeep },
+  photoWrap: { gap: spacing[2] },
+  photo: {
+    width: '100%',
+    height: 160,
+    borderRadius: radii.md,
+    backgroundColor: colors.brand.tint,
+  },
+  photoActions: { justifyContent: 'flex-end' },
 });

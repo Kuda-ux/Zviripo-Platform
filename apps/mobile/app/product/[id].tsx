@@ -2,11 +2,13 @@ import { getMarketplaceByBusiness, type MarketplaceListing } from '@comodities/d
 import { colors, radii, spacing } from '@comodities/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Image, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Availability, Price, ProductCard, productTone } from '../../src/components/commerce';
 import { fetchMarketplaceListing } from '../../src/lib/marketplace';
+import { mediaUrl } from '../../src/lib/media';
 import { useSaved } from '../../src/lib/saved';
+import { shareListing } from '../../src/lib/share';
 import { supabase } from '../../src/lib/supabase';
 import { Button } from '../../src/ui/button';
 import { Icon } from '../../src/ui/icon';
@@ -61,8 +63,10 @@ export default function ProductDetail() {
                   accessibilityLabel="Share this listing"
                   icon="forward"
                   onPress={() =>
-                    Share.share({
-                      message: `${listing.product_name} at ${listing.business_name} on Zviripo`,
+                    shareListing({
+                      listingId: listing.listing_id,
+                      productName: listing.product_name,
+                      businessName: listing.business_name,
                     })
                   }
                 />
@@ -76,7 +80,14 @@ export default function ProductDetail() {
               ) : null}
             </Row>
           </View>
-          {listing ? (
+          {listing && mediaUrl(listing.image_path) ? (
+            <Image
+              accessibilityIgnoresInvertColors
+              resizeMode="cover"
+              source={{ uri: mediaUrl(listing.image_path)! }}
+              style={styles.mediaImage}
+            />
+          ) : listing ? (
             <Text role="display" style={styles.initial}>
               {listing.product_name.slice(0, 1)}
             </Text>
@@ -187,7 +198,7 @@ export default function ProductDetail() {
               fullWidth
               icon="request"
               label="Request something similar"
-              onPress={() => router.push('/action/request')}
+              onPress={() => router.push('/(consumer)/requests' as never)}
               size="lg"
               variant="gold"
             />
@@ -206,6 +217,28 @@ export default function ProductDetail() {
                 <Icon color={colors.ink} name="location" size={18} />
                 <Text role="caption" style={{ fontWeight: '800' }}>
                   Directions
+                </Text>
+              </Press>
+            ) : null}
+            {canCall ? (
+              <Press
+                accessibilityRole="button"
+                onPress={() =>
+                  router.push({
+                    pathname: '/(consumer)/enquiries',
+                    params: {
+                      businessId: listing.business_id,
+                      productId: listing.product_id,
+                      businessName: listing.business_name,
+                      productName: listing.product_name,
+                    },
+                  })
+                }
+                style={styles.secondary}
+              >
+                <Icon color={colors.ink} name="request" size={18} />
+                <Text role="caption" style={{ fontWeight: '800' }}>
+                  Ask a question
                 </Text>
               </Press>
             ) : null}
@@ -232,6 +265,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.surface },
   page: { paddingBottom: spacing[24] },
   media: { height: 280, alignItems: 'center', justifyContent: 'center' },
+  mediaImage: { width: '100%', height: '100%' },
   mediaBar: {
     position: 'absolute',
     top: spacing[3],

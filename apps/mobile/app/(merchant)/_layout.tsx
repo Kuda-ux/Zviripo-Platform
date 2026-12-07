@@ -25,6 +25,10 @@ export default function MerchantLayout() {
       <Tabs.Screen name="more" options={{ title: 'More' }} />
       <Tabs.Screen name="setup" options={{ href: null }} />
       <Tabs.Screen name="add-product" options={{ href: null }} />
+      <Tabs.Screen name="customers" options={{ href: null }} />
+      <Tabs.Screen name="customer/[id]" options={{ href: null }} />
+      <Tabs.Screen name="requests" options={{ href: null }} />
+      <Tabs.Screen name="enquiries" options={{ href: null }} />
     </Tabs>
   );
 }

@@ -10,11 +10,36 @@ import { Press } from '../../src/ui/pressable';
 import { EmptyState } from '../../src/ui/states';
 import { Text } from '../../src/ui/text';
 
-const menu: Array<{ label: string; slug: string; icon: IconName; live?: boolean }> = [
+const menu: Array<{
+  label: string;
+  slug: string;
+  icon: IconName;
+  live?: boolean;
+  href?: string;
+}> = [
   { label: 'Marketplace listings', slug: 'sell', icon: 'sell', live: true },
   { label: 'Business insights', slug: 'insights', icon: 'trendUp', live: true },
-  { label: 'Customers', slug: 'customers', icon: 'profile' },
-  { label: 'Credit / On Book', slug: 'credit', icon: 'receipt' },
+  {
+    label: 'Customers & On Book',
+    slug: 'customers',
+    icon: 'people',
+    live: true,
+    href: '/(merchant)/customers',
+  },
+  {
+    label: 'Customer requests',
+    slug: 'requests',
+    icon: 'request',
+    live: true,
+    href: '/(merchant)/requests',
+  },
+  {
+    label: 'Enquiries',
+    slug: 'enquiries',
+    icon: 'info',
+    live: true,
+    href: '/(merchant)/enquiries',
+  },
   { label: 'Verification', slug: 'verification', icon: 'verified' },
   { label: 'Team & devices', slug: 'team', icon: 'business' },
   { label: 'Settings & support', slug: 'settings', icon: 'settings' },
@@ -62,7 +87,11 @@ export default function MerchantMore() {
             accessibilityLabel={`${item.label}${item.live ? '' : `. ${copy.comingSoon.label}`}`}
             accessibilityRole="button"
             key={item.slug}
-            onPress={() => router.push(`/action/${item.slug}` as never)}
+            onPress={() =>
+              item.href
+                ? router.push(item.href as never)
+                : router.push(`/action/${item.slug}` as never)
+            }
             style={[styles.row, index < menu.length - 1 && styles.rowBorder]}
           >
             <Row gap={spacing[3]}>

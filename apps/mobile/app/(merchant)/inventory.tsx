@@ -10,10 +10,11 @@ import {
 import { formatMinor, humanizeError } from '@comodities/utils';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Screen } from '../../src/components/screen';
 import { useAuth } from '../../src/lib/auth-context';
 import { useOnReconnect } from '../../src/lib/connectivity';
+import { notify } from '../../src/lib/dialog';
 import { supabase } from '../../src/lib/supabase';
 import { Button } from '../../src/ui/button';
 import { Icon } from '../../src/ui/icon';
@@ -88,7 +89,7 @@ export default function InventoryScreen() {
     setBusyId(null);
     if (toggleError) {
       const human = humanizeError(toggleError, 'save');
-      Alert.alert(human.title, human.detail);
+      notify(human.title, human.detail);
       return;
     }
     await load();
@@ -106,7 +107,7 @@ export default function InventoryScreen() {
     setBusyId(null);
     if (stockError) {
       const human = humanizeError(stockError, 'save');
-      Alert.alert(human.title, human.detail);
+      notify(human.title, human.detail);
       return;
     }
     setRestockId(null);

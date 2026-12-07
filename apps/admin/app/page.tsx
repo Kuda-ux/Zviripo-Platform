@@ -1,8 +1,9 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { formatMinor } from '@comodities/utils';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 const sections = [
   'Overview',
@@ -66,13 +67,134 @@ export default function AdminHome() {
   const [active, setActive] = useState('Overview');
   const [stats, setStats] = useState<Stats | null>(null);
   const [statsError, setStatsError] = useState<string | null>(null);
+  const [admin, setAdmin] = useState<boolean | null>(null);
+  const [adminEmail, setAdminEmail] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+
+  const checkAdmin = useCallback(async () => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session) {
+      setAdmin(false);
+      return;
+    }
+    const response = await fetch('/api/session', {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    });
+    const data = (await response.json()) as { admin: boolean; email: string | null };
+    setAdmin(data.admin);
+    setAdminEmail(data.email);
+  }, []);
 
   useEffect(() => {
-    fetch('/api/stats')
-      .then((response) => response.json())
-      .then((data: Stats) => setStats(data))
-      .catch(() => setStatsError('Could not load platform metrics.'));
-  }, []);
+    checkAdmin().catch(() => setAdmin(false));
+  }, [checkAdmin]);
+
+  useEffect(() => {
+    if (admin !== true) return;
+    supabase.auth.getSession().then(({ data }) => {
+      const token = data.session?.access_token;
+      fetch('/api/stats', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+        .then((response) => response.json())
+        .then((data: Stats) => {
+          if (data.error === 'Admin authentication required.') {
+            setAdmin(false);
+            return;
+          }
+          setStats(data);
+        })
+        .catch(() => setStatsError('Could not load platform metrics.'));
+    });
+  }, [admin]);
+
+  async function signIn(event: React.FormEvent) {
+    event.preventDefault();
+    setSigningIn(true);
+    setAuthError(null);
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    setSigningIn(false);
+    if (error) {
+      setAuthError('Sign-in failed. Check your email and password.');
+      return;
+    }
+    await checkAdmin();
+    if (!isSupabaseConfigured) setAuthError('Supabase is not configured for this environment.');
+  }
+
+  async function signOut() {
+    await supabase.auth.signOut();
+    setAdmin(false);
+    setAdminEmail(null);
+    setStats(null);
+  }
+
+  if (admin === null) {
+    return (
+      <main>
+        <section>
+          <div className="admin-state" role="status">
+            <strong>Checking access…</strong>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  if (admin === false) {
+    return (
+      <main>
+        <section>
+          <header>
+            <div>
+              <small>COMMAND CENTER</small>
+              <h1>Sign in</h1>
+            </div>
+          </header>
+          <div className="panel">
+            <form className="login-form" onSubmit={signIn}>
+              <label>
+                Email
+                <input
+                  autoComplete="email"
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  type="email"
+                  value={email}
+                />
+              </label>
+              <label>
+                Password
+                <input
+                  autoComplete="current-password"
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  type="password"
+                  value={password}
+                />
+              </label>
+              {authError ? (
+                <p className="login-error" role="alert">
+                  {authError}
+                </p>
+              ) : null}
+              <button disabled={signingIn || !isSupabaseConfigured} type="submit">
+                {signingIn ? 'Signing in…' : 'Sign in'}
+              </button>
+            </form>
+            {!isSupabaseConfigured ? (
+              <p className="login-error">Supabase environment variables are not configured.</p>
+            ) : null}
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   const live = Boolean(stats?.configured);
   const num = (value?: number) => (live ? String(value ?? 0) : '—');
@@ -116,7 +238,13 @@ export default function AdminHome() {
             <small>COMMAND CENTER</small>
             <h1>{active}</h1>
           </div>
-          <span>{live ? 'Live data' : 'Development environment'}</span>
+          <span>
+            {live ? 'Live data' : 'Development environment'}
+            {adminEmail ? ` · ${adminEmail}` : ''}
+          </span>
+          <button className="sign-out" onClick={signOut} type="button">
+            Sign out
+          </button>
         </header>
         <div className="metrics">
           {metrics.map(([label, value]) => (

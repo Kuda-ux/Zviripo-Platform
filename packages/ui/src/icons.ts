@@ -44,6 +44,10 @@ export const icons = {
   signOut: 'log-out-outline',
   mail: 'mail-outline',
   lock: 'lock-closed-outline',
+  book: 'book-outline',
+  people: 'people-outline',
+  camera: 'camera-outline',
+  image: 'image-outline',
 } as const;
 
 export type IconName = keyof typeof icons;

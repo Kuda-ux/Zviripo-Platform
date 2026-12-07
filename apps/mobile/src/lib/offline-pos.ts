@@ -42,15 +42,23 @@ export async function pendingSaleCount(): Promise<number> {
   return row?.count ?? 0;
 }
 
+export interface SyncedReceipt {
+  operationId: string;
+  saleId: string;
+  receiptToken: string;
+}
+
 export interface SyncResult {
   synced: number;
   failed: number;
   pending: number;
+  receipts: SyncedReceipt[];
 }
 
 export async function syncPendingSales(): Promise<SyncResult> {
+  const empty = { synced: 0, failed: 0, pending: 0, receipts: [] as SyncedReceipt[] };
   if (!isSupabaseConfigured) {
-    return { synced: 0, failed: 0, pending: await pendingSaleCount() };
+    return { ...empty, pending: await pendingSaleCount() };
   }
 
   const db = await getDatabase();
@@ -63,10 +71,11 @@ export async function syncPendingSales(): Promise<SyncResult> {
 
   let synced = 0;
   let failed = 0;
+  const receipts: SyncedReceipt[] = [];
 
   for (const row of rows) {
     const input = JSON.parse(row.payload) as SaleInput;
-    const { error } = await recordSale(supabase, input);
+    const { data, error } = await recordSale(supabase, input);
     if (error) {
       failed += 1;
       await db.runAsync(`UPDATE pending_sales SET error = ? WHERE operation_id = ?`, [
@@ -75,6 +84,13 @@ export async function syncPendingSales(): Promise<SyncResult> {
       ]);
     } else {
       synced += 1;
+      if (data?.receipt_token) {
+        receipts.push({
+          operationId: row.operation_id,
+          saleId: data.sale_id,
+          receiptToken: data.receipt_token,
+        });
+      }
       await db.runAsync(
         `UPDATE pending_sales SET status = 'synced', synced_at = datetime('now'), error = NULL WHERE operation_id = ?`,
         [row.operation_id],
@@ -82,5 +98,5 @@ export async function syncPendingSales(): Promise<SyncResult> {
     }
   }
 
-  return { synced, failed, pending: await pendingSaleCount() };
+  return { synced, failed, pending: await pendingSaleCount(), receipts };
 }

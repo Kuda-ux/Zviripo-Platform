@@ -12,6 +12,9 @@ export type InventoryMovementType =
 export type SaleStatus = 'completed' | 'voided' | 'refunded';
 export type PaymentMethod = 'cash' | 'card' | 'mobile_money' | 'bank_transfer' | 'credit' | 'other';
 export type SyncOperationStatus = 'pending' | 'uploading' | 'retry' | 'conflict' | 'synced';
+export type RequestStatus = 'open' | 'fulfilled' | 'closed' | 'expired';
+export type RequestResponseStatus = 'sent' | 'accepted' | 'declined' | 'withdrawn';
+export type EnquiryStatus = 'open' | 'closed';
 
 export interface Database {
   public: {
@@ -139,6 +142,7 @@ export interface Database {
           currency_code: 'USD' | 'ZWG';
           active: boolean;
           is_listed: boolean;
+          image_path: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -151,6 +155,7 @@ export interface Database {
           currency_code: 'USD' | 'ZWG';
           active?: boolean;
           is_listed?: boolean;
+          image_path?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -348,6 +353,173 @@ export interface Database {
         };
         Update: Partial<Database['public']['Tables']['sync_operations']['Insert']>;
       };
+      customers: {
+        Row: {
+          id: string;
+          business_id: string;
+          name: string;
+          phone: string | null;
+          notes: string | null;
+          active: boolean;
+          created_by: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          name: string;
+          phone?: string | null;
+          notes?: string | null;
+          active?: boolean;
+          created_by: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['customers']['Insert']>;
+      };
+      credit_entries: {
+        Row: {
+          id: string;
+          business_id: string;
+          customer_id: string;
+          sale_id: string | null;
+          operation_id: string;
+          entry_type: 'sale' | 'payment' | 'adjustment' | 'reversal';
+          amount_minor: number;
+          currency_code: 'USD' | 'ZWG';
+          note: string | null;
+          occurred_at: string;
+          recorded_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          customer_id: string;
+          sale_id?: string | null;
+          operation_id: string;
+          entry_type: 'sale' | 'payment' | 'adjustment' | 'reversal';
+          amount_minor: number;
+          currency_code: 'USD' | 'ZWG';
+          note?: string | null;
+          occurred_at: string;
+          recorded_by: string;
+          created_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['credit_entries']['Insert']>;
+      };
+      requests: {
+        Row: {
+          id: string;
+          requester_id: string;
+          description: string;
+          area: string | null;
+          budget_minor: number | null;
+          currency_code: 'USD' | 'ZWG' | null;
+          needed_by: string | null;
+          status: RequestStatus;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          requester_id: string;
+          description: string;
+          area?: string | null;
+          budget_minor?: number | null;
+          currency_code?: 'USD' | 'ZWG' | null;
+          needed_by?: string | null;
+          status?: RequestStatus;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['requests']['Insert']>;
+      };
+      request_responses: {
+        Row: {
+          id: string;
+          request_id: string;
+          business_id: string;
+          business_name: string;
+          profile_id: string;
+          message: string;
+          offer_price_minor: number | null;
+          currency_code: 'USD' | 'ZWG' | null;
+          status: RequestResponseStatus;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          request_id: string;
+          business_id: string;
+          business_name: string;
+          profile_id: string;
+          message: string;
+          offer_price_minor?: number | null;
+          currency_code?: 'USD' | 'ZWG' | null;
+          status?: RequestResponseStatus;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['request_responses']['Insert']>;
+      };
+      enquiries: {
+        Row: {
+          id: string;
+          business_id: string;
+          product_id: string | null;
+          sender_id: string;
+          subject: string | null;
+          message: string;
+          status: EnquiryStatus;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          product_id?: string | null;
+          sender_id: string;
+          subject?: string | null;
+          message: string;
+          status?: EnquiryStatus;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['enquiries']['Insert']>;
+      };
+      admin_users: {
+        Row: {
+          profile_id: string;
+          note: string | null;
+          created_at: string;
+        };
+        Insert: {
+          profile_id: string;
+          note?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['admin_users']['Insert']>;
+      };
+      enquiry_replies: {
+        Row: {
+          id: string;
+          enquiry_id: string;
+          sender_id: string;
+          message: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          enquiry_id: string;
+          sender_id: string;
+          message: string;
+          created_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['enquiry_replies']['Insert']>;
+      };
     };
     Views: {
       marketplace_listings: {
@@ -374,6 +546,16 @@ export interface Database {
           updated_at: string;
           /** Added by 202609200002; undefined until that migration is applied. */
           business_phone?: string | null;
+          /** Added by 202612070005; undefined until that migration is applied. */
+          image_path?: string | null;
+        };
+      };
+      customer_balances: {
+        Row: {
+          customer_id: string;
+          business_id: string;
+          currency_code: 'USD' | 'ZWG';
+          balance_minor: number;
         };
       };
     };
@@ -395,6 +577,42 @@ export interface Database {
         };
         Returns: boolean;
       };
+      record_sale: {
+        Args: {
+          p_device_id: string;
+          p_business_id: string;
+          p_operation_id: string;
+          p_receipt_number: string;
+          p_currency_code: 'USD' | 'ZWG';
+          p_subtotal_minor: number;
+          p_discount_minor: number;
+          p_total_minor: number;
+          p_occurred_at: string;
+          p_items: Json;
+          p_payment_method: PaymentMethod;
+          p_payment_amount_minor: number;
+          p_payment_reference?: string | null;
+          p_customer_id?: string | null;
+        };
+        Returns: Json;
+      };
+      get_receipt_by_token: { Args: { p_token: string }; Returns: Json };
+      customer_balance: { Args: { target_customer_id: string }; Returns: number };
+      requester_is_involved: { Args: { target_request_id: string }; Returns: boolean };
+      enquiry_sender_is_involved: { Args: { target_enquiry_id: string }; Returns: boolean };
+      record_credit_payment: {
+        Args: {
+          p_business_id: string;
+          p_customer_id: string;
+          p_operation_id: string;
+          p_amount_minor: number;
+          p_currency_code: 'USD' | 'ZWG';
+          p_method?: string;
+          p_note?: string | null;
+          p_occurred_at?: string;
+        };
+        Returns: Json;
+      };
     };
     Enums: {
       business_member_role: BusinessMemberRole;
@@ -403,6 +621,9 @@ export interface Database {
       sale_status: SaleStatus;
       payment_method: PaymentMethod;
       sync_operation_status: SyncOperationStatus;
+      request_status: RequestStatus;
+      request_response_status: RequestResponseStatus;
+      enquiry_status: EnquiryStatus;
     };
   };
 }

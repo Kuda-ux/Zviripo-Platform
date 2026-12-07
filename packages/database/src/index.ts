@@ -15,4 +15,8 @@ export function createSupabaseClient(url: string, anonymousKey: string) {
 export * from './auth';
 export * from './marketplace';
 export * from './merchant';
+export * from './credit';
 export * from './device';
+export * from './requests';
+export * from './enquiries';
+export * from './images';

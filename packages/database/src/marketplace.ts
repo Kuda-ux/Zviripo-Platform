@@ -68,3 +68,34 @@ export async function getMarketplaceByBusiness(client: TypedSupabaseClient, busi
     .order('created_at', { ascending: false });
   return { data: data ?? [], error };
 }
+
+export interface ReceiptItem {
+  product_name: string;
+  quantity: number;
+  unit_price_minor: number;
+  line_total_minor: number;
+}
+
+export interface ReceiptSummary {
+  receipt_number: string;
+  business_name: string;
+  business_area: string | null;
+  currency_code: 'USD' | 'ZWG';
+  subtotal_minor: number;
+  discount_minor: number;
+  total_minor: number;
+  occurred_at: string;
+  status: string;
+  items: ReceiptItem[];
+  issued_at: string;
+}
+
+/**
+ * Public receipt lookup by bearer token. Anyone holding the token (e.g. from
+ * a QR code) can view the receipt; the token itself is never stored, only
+ * its hash.
+ */
+export async function getReceiptByToken(client: TypedSupabaseClient, token: string) {
+  const { data, error } = await client.rpc('get_receipt_by_token', { p_token: token });
+  return { data: (data as ReceiptSummary | null) ?? null, error };
+}
